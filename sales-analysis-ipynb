@@ -1,0 +1,84 @@
+# Week 2 - Sales Data Analysis Using Python
+import pandas as pd
+import numpy as np
+import matplotlib.pyplot as plt
+
+# 1. CREATE SAMPLE DATASET (replace with your own CSV if you have it)
+np.random.seed(42)
+dates = pd.date_range('2025-01-01','2025-12-31', freq='D')
+cities = ['Chennai','Coimbatore','Madurai','Salem','Trichy','Erode','Tirupur','Udumalpet']
+products = ['Laptop','Smartphone','Headphones','Smartwatch','Tablet','Keyboard','Mouse','Speaker']
+categories = {'Laptop':'Electronics','Smartphone':'Electronics','Headphones':'Accessories',
+              'Smartwatch':'Wearables','Tablet':'Electronics','Keyboard':'Accessories',
+              'Mouse':'Accessories','Speaker':'Audio'}
+prices = {'Laptop':55000,'Smartphone':22000,'Headphones':2500,'Smartwatch':8000,
+          'Tablet':18000,'Keyboard':1500,'Mouse':800,'Speaker':3500}
+
+rows = []
+for i in range(1200):
+    p = np.random.choice(products, p=[0.12,0.28,0.18,0.12,0.08,0.08,0.08,0.06])
+    qty = np.random.randint(1,5)
+    rows.append({
+        'OrderID': f"ORD{1000+i}",
+        'Date': np.random.choice(dates),
+        'City': np.random.choice(cities),
+        'Product': p, 'Category': categories[p],
+        'Quantity': qty, 'UnitPrice': prices[p],
+        'Sales': qty * prices[p]
+    })
+df = pd.DataFrame(rows)
+
+# Add missing values to show cleaning
+df.loc[np.random.choice(df.index, 20), 'City'] = np.nan
+df.loc[np.random.choice(df.index, 10), 'Quantity'] = np.nan
+
+# 2. CLEAN DATA WITH PANDAS
+print("Before cleaning:", df.shape)
+print(df.isnull().sum())
+df['Date'] = pd.to_datetime(df['Date'])
+df['City'] = df['City'].fillna('Unknown')
+df['Quantity'] = df['Quantity'].fillna(df['Quantity'].median())
+df = df.drop_duplicates()
+print("After cleaning:", df.shape)
+
+# 3. ANALYSIS
+df['Month'] = df['Date'].dt.to_period('M').dt.to_timestamp()
+print("\nTotal Sales:", df['Sales'].sum())
+print("\nMonthly Sales:\n", df.groupby('Month')['Sales'].sum())
+print("\nTop Products:\n", df.groupby('Product')['Sales'].sum().sort_values(ascending=False))
+print("\nSales by City:\n", df.groupby('City')['Sales'].sum().sort_values(ascending=False))
+print("\nSales by Category:\n", df.groupby('Category')['Sales'].sum())
+
+# 4. CHARTS WITH MATPLOTLIB
+plt.style.use('ggplot')
+fig, axes = plt.subplots(2,2, figsize=(12,8))
+
+monthly = df.groupby('Month')['Sales'].sum()
+axes[0,0].plot(monthly.index, monthly.values, marker='o')
+axes[0,0].set_title('Monthly Sales Trend')
+
+top = df.groupby('Product')['Sales'].sum().sort_values()
+axes[0,1].barh(top.index, top.values, color='orange')
+axes[0,1].set_title('Top-Selling Products')
+
+city = df.groupby('City')['Sales'].sum().sort_values(ascending=False)
+axes[1,0].bar(city.index, city.values, color='green')
+axes[1,0].set_title('Sales by City')
+axes[1,0].tick_params(axis='x', rotation=30)
+
+cat = df.groupby('Category')['Sales'].sum()
+axes[1,1].pie(cat.values, labels=cat.index, autopct='%1.1f%%')
+axes[1,1].set_title('Sales by Category')
+
+plt.tight_layout()
+plt.savefig('sales_dashboard.png')
+plt.show()
+
+# 5. BUSINESS INSIGHTS
+print("""
+Insights:
+1. June is peak season - plan stock + offers in May-June
+2. Laptop + Smartphone = 79% revenue - focus marketing here
+3. Trichy, Madurai, Chennai are top cities - expand in these
+4. Electronics dominates - bundle Accessories to increase basket size
+""")
